@@ -36,7 +36,8 @@ fn fresh_store_uses_a_category_file_with_uuidv7_ids_and_complete_entry_metadata(
         serde_json::json!([{
             "id": state.ordered_buttons()[0].id, "name": null, "full_path": null,
             "start_ms": null, "end_ms": null, "color": null,
-            "relative_volume": null, "overlap": false, "hotkey": null, "sorting": 1
+            "relative_volume": null, "pitch": null, "speed": null, "overlap": false,
+            "hotkey": null, "sorting": 1
         }])
     );
     assert_eq!(
@@ -56,8 +57,8 @@ fn category_entries_load_in_sorting_order_and_edits_preserve_other_entries() {
     let source = serde_json::json!({
         "id": "01a19322-a325-71a8-b5ad-6d57adb395e2", "category_name": null,
         "entries": [
-            {"id":first,"name":null,"full_path":"/sounds/door.wav","start_ms":120,"end_ms":450,"color":"#aabbcc","relative_volume":0.75,"overlap":true,"hotkey":"Ctrl+D","sorting":2},
-            {"id":second,"name":"Neighbor","full_path":null,"start_ms":null,"end_ms":null,"color":null,"relative_volume":null,"overlap":false,"hotkey":null,"sorting":1}
+            {"id":first,"name":null,"full_path":"/sounds/door.wav","start_ms":120,"end_ms":450,"color":"#aabbcc","relative_volume":0.75,"pitch":-2.5,"speed":1.5,"overlap":true,"hotkey":"Ctrl+D","sorting":2},
+            {"id":second,"name":"Neighbor","full_path":null,"start_ms":null,"end_ms":null,"color":null,"relative_volume":null,"pitch":null,"speed":null,"overlap":false,"hotkey":null,"sorting":1}
         ]
     });
     put(dir.path(), "categories/default.json", &source.to_string());
@@ -72,6 +73,21 @@ fn category_entries_load_in_sorting_order_and_edits_preserve_other_entries() {
             .unwrap();
     assert_eq!(updated["entries"][0], source["entries"][0]);
     assert_eq!(updated["entries"][1]["name"], "Updated");
+}
+
+#[test]
+fn entries_saved_before_pitch_and_speed_existed_load_with_their_defaults() {
+    let dir = fixture();
+    let source = serde_json::json!({
+        "id": "01a19322-a325-71a8-b5ad-6d57adb395e2", "category_name": null,
+        "entries": [
+            {"id":"01a19322-a325-71a8-b5ad-76fcabdba7d8","name":null,"full_path":null,"start_ms":null,"end_ms":null,"color":null,"relative_volume":null,"overlap":false,"hotkey":null,"sorting":1}
+        ]
+    });
+    put(dir.path(), "categories/default.json", &source.to_string());
+    let state = Store::new(dir.path()).load_or_create().unwrap();
+    assert_eq!(state.ordered_buttons()[0].pitch, None);
+    assert_eq!(state.ordered_buttons()[0].speed, None);
 }
 
 const FIRST: &str = "01a19322-a325-71a8-b5ad-76fcabdba7d8";
@@ -633,6 +649,10 @@ fn invalid_category_files_are_preserved_before_initialization() {
         ("sorting", serde_json::json!(-1)),
         ("sorting", serde_json::json!("first")),
         ("overlap", serde_json::Value::Null),
+        ("pitch", serde_json::json!(12.5)),
+        ("pitch", serde_json::json!("high")),
+        ("speed", serde_json::json!(2.5)),
+        ("speed", serde_json::json!(0)),
         ("extra_metadata", serde_json::json!(42)),
     ] {
         let mut category = valid.clone();
@@ -1101,6 +1121,14 @@ fn invalid_sound_options_are_rejected_without_rewriting_saved_metadata() {
         },
         Button {
             relative_volume: Some(16.0),
+            ..saved.clone()
+        },
+        Button {
+            pitch: Some(-13.0),
+            ..saved.clone()
+        },
+        Button {
+            speed: Some(0.25),
             ..saved.clone()
         },
         Button {

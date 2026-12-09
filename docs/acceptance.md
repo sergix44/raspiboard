@@ -89,7 +89,7 @@ Wayland and X11 where available. Build and check packages as described in
    report `OK`. A failed build must leave previous successful downloads intact.
    Repeat with `--format deb` and `--format appimage`; each successful run must
    expose only its selected package and `SHA256SUMS` under `target/packages/`.
-2. Install with `sudo apt install ./target/packages/raspiboard_0.3.0-1_amd64.deb`.
+2. Install with `sudo apt install ./target/packages/raspiboard_0.4.0-1_amd64.deb`.
    Launch Raspiboard from the menu. Expect the supplied icon, correct window
    grouping, and a title matching the version in `Cargo.toml`.
 3. Choose an audio file through the desktop picker. Test local playback, then
@@ -100,7 +100,7 @@ Wayland and X11 where available. Build and check packages as described in
    desktop without that portal, expect a clear error while pad playback remains
    available.
 5. Save sound assignments and settings, close Raspiboard, and run
-   `./target/packages/Raspiboard-0.3.0-x86_64.AppImage`. Expect the same saved data
+   `./target/packages/Raspiboard-0.4.0-x86_64.AppImage`. Expect the same saved data
    and working playback, routing, picker, and supported hotkeys. Repeat with
    extraction-based launch and, when used, the documented per-user menu entry.
    Hover and click several pads, resize the window, open Sound options, and switch
@@ -486,9 +486,9 @@ Wayland and X11 where available. Build and check packages as described in
    default entries appear first, followed by named entries. Add Sound inserts a
    new default entry before the named entries; restarting preserves that order.
    Reassigning a named entry updates its own category file only.
-9. With the app closed, add trim, color, relative volume, overlap, and hotkey
+9. With the app closed, add trim, color, relative volume, pitch, speed, overlap, and hotkey
    metadata to an entry. Relaunch and reassign its WAV, then close: all metadata
-   survives. Crop, color, relative volume and overlap affect the next playback or
+   survives. Crop, color, relative volume, pitch, speed and overlap affect the next playback or
    pad appearance. A configured hotkey is restored through
    the desktop; its stored text alone does not configure the desktop's keys.
 10. With the app closed, introduce a duplicate entry ID or a non-UUIDv7 ID in a
@@ -651,12 +651,14 @@ Run `cargo run --locked`.
    pad in a category. + Add Sound still works on an empty board.
 
 
-## Sound color, relative gain, and crop
+## Sound color, relative gain, pitch, speed, and crop
 
 Run `cargo run --locked`, assign a known sound, and open Options.
 
 1. Compare with the supplied sketch: swatch beside Name, clear name action, path,
-   relative volume with −15/0/+15 dB labels, Overlap Mode checkbox and helper,
+   relative volume with −15/0/+15 dB labels, Pitch with −12/0/+12 labels and helper,
+   Speed with 0.5×/1×/2× labels (1× under the handle at 1.00×) and helper,
+   Overlap Mode checkbox and helper,
    divider, Start/End and clear range,
    highlighted waveform and Close footer. At 760×760 and 560×480 all controls
    remain reachable through scrolling; long paths wrap. No duplicate heading.
@@ -676,24 +678,40 @@ Run `cargo run --locked`, assign a known sound, and open Options.
    window normally. Holding Ctrl must not cause a double step.
    Changes while playing/paused apply only on the next Play. Restart the app and
    confirm gain/color/range persist; original audio bytes must remain unchanged.
-4. Start and End are numeric inputs with arrow buttons. Set only Start, only End,
+4. Set Pitch to +12 semitones and play a pad with speech or a steady tone: it
+   sounds one octave higher in both local and remote audio, and a recording made
+   meanwhile contains the shifted sound. It takes as long as at 0 semitones and
+   ends at the same crop End without a click. Try −12 (one octave lower) and +0.5
+   (slightly higher); Preview uses the current pitch. Hover the Pitch slider and
+   scroll: it moves 0.5 semitones per wheel event and stops at −12/+12. On a pad
+   longer than five seconds, seek and pause: the seek bar and waveform playhead
+   stay in step with the audio. Changes while playing apply only on the next
+   Play. Return to 0: the original audio plays. Restart the app: pitch persists.
+5. Set Speed to 2× on a pad with speech: it finishes in half the time at the same
+   pitch, in both local and remote audio, and ends at the crop End without a
+   click. The waveform playhead and seek bar reach the crop End as the sound
+   ends. Try 0.5× (twice as long, same pitch) and combine 1.5× with Pitch −5.
+   Scroll over the Speed slider: 0.05× per wheel event, stopping at 0.5×/2×;
+   scrolling back to 1× shows 1.00× and saves `"speed": null`. A crop of 4 s at
+   0.5× shows the seek bar; a crop of 8 s at 2× does not. Restart: speed persists.
+6. Start and End are numeric inputs with arrow buttons. Set only Start, only End,
    then both, using seconds such as 1.250. Hover either input and scroll without
    Ctrl: it changes by 0.01 seconds and the waveform follows. Arrow buttons use
    the same step. Defaults show Start 0 and End at the known source duration;
    clear either field to reset just that boundary. Playback
    should stay between those boundaries. Pause/resume retains the cropped position;
    Stop and replay begin at the cropped start. Crop endings should fade smoothly.
-5. Try typing/pasting letters, a negative time, NaN, or a time beyond the known
+7. Try typing/pasting letters, a negative time, NaN, or a time beyond the known
    duration: numeric controls reject them. Paste 1.23456: it rounds to 1.235.
    Set End before Start: expect an inline error and the retained saved range.
    Correct it, then use the range clear button: full-source playback returns.
-6. Drag in either direction to select a waveform range; drag each edge, including
+8. Drag in either direction to select a waveform range; drag each edge, including
    outside its bounds, and click to move the nearer edge. Fields and highlight
    agree, handles cannot cross, and playing matches the saved selection. Handles
    are thin amber lines with small caps, distinct from the cyan waveform, and
    remain easy to grab on both themes. Clearing
    the range restores the full waveform. Moving without releasing is a preview.
-7. Switch Options between pads, close during waveform loading, replace the source
+9. Switch Options between pads, close during waveform loading, replace the source
    or delete its pad. Old results must not reappear. A replacement shorter than
    its saved crop shows an error until the range is cleared/corrected. Missing
    audio gives an inline error while name and color stay editable. Unassigned pads
@@ -752,7 +770,8 @@ Run `cargo run --locked` and use a sound longer than ten seconds.
    forward jump can reach the original Start.
 4. Pause, seek elsewhere, and wait. Expect silence and a stationary fill
    until Resume; the new position then plays. Stop or natural completion hides
-   the bar. A crop of exactly five seconds or less does not show it.
+   the bar. A crop of exactly five seconds or less does not show it at 1×; the
+   limit is playing time, so speed changes it (see Sound options).
 5. Enable Overlap Mode: its playback never shows a seek bar, even for one copy.
    Play a non-overlapping sound, then add an overlapping sound: hide the bar
    while both are active. Options Preview also has no main seek bar.

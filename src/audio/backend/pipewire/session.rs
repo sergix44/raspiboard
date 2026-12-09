@@ -132,13 +132,12 @@ impl Session {
     fn seek_range(&self) -> Option<crate::audio::SeekRange> {
         let start_ms = self.options.start_ms.unwrap_or(0);
         let end_ms = self.end_ms?;
-        (!self.preview && !self.overlap && end_ms.saturating_sub(start_ms) > 5000).then_some(
-            crate::audio::SeekRange {
-                playback_id: self.sequence,
-                start_ms,
-                end_ms,
-            },
-        )
+        let playing_ms = end_ms.saturating_sub(start_ms) as f64 / f64::from(self.options.tempo());
+        (!self.preview && !self.overlap && playing_ms > 5000.0).then_some(crate::audio::SeekRange {
+            playback_id: self.sequence,
+            start_ms,
+            end_ms,
+        })
     }
 
     pub fn seek(

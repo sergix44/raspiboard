@@ -107,17 +107,20 @@ fn seeking_preserves_original_crop_gain_and_pause_and_rejects_stale_requests() {
 }
 
 #[test]
-fn seek_ranges_require_more_than_five_seconds_and_exclude_overlap_and_preview() {
-    for (overlap, duration, visible) in [
-        (false, 5000, false),
-        (false, 5001, true),
-        (true, 8000, false),
+fn seek_ranges_require_more_than_five_seconds_of_playing_and_exclude_overlap_and_preview() {
+    for (overlap, duration, speed, visible) in [
+        (false, 5000, None, false),
+        (false, 5001, None, true),
+        (true, 8000, None, false),
+        (false, 8000, Some(2.0), false),
+        (false, 4000, Some(0.5), true),
     ] {
         let mut engine = Engine::default();
         let mut command = play("long", overlap);
         if let Command::Play { options, .. } = &mut command {
             options.start_ms = Some(1000);
             options.end_ms = Some(1000 + duration);
+            options.speed = speed;
         }
         engine.command(command, &OutputVolumes::default());
         assert_eq!(engine.snapshot.playbacks[0].seek_range.is_some(), visible);

@@ -3,26 +3,28 @@ use std::sync::{
     atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering},
 };
 
+/// Source position of the frames an output has played.
 pub struct PlaybackPosition {
     frames: AtomicU64,
     rate: u32,
+    tempo: f32,
     start_ms: u64,
 }
 
 impl PlaybackPosition {
-    pub fn new(rate: u32, start_ms: u64) -> Self {
+    pub fn new(rate: u32, tempo: f32, start_ms: u64) -> Self {
         Self {
             frames: AtomicU64::new(0),
             rate,
+            tempo,
             start_ms,
         }
     }
 
     pub fn position_ms(&self) -> u64 {
-        let elapsed =
-            u128::from(self.frames.load(Ordering::Relaxed)) * 1000 / u128::from(self.rate.max(1));
-        self.start_ms
-            .saturating_add(elapsed.min(u128::from(u64::MAX)) as u64)
+        let elapsed = self.frames.load(Ordering::Relaxed) as f64 * 1000.0 * f64::from(self.tempo)
+            / f64::from(self.rate.max(1));
+        self.start_ms.saturating_add(elapsed as u64)
     }
 }
 
@@ -133,7 +135,7 @@ mod tests {
     fn a_seek_started_while_paused_stays_silent_and_preserves_position_until_resume() {
         let (mut producer, mut feed) = feed(100);
         feed.fade = TransportFade::new(1000, true);
-        feed.position = Arc::new(PlaybackPosition::new(1000, 6000));
+        feed.position = Arc::new(PlaybackPosition::new(1000, 1.0, 6000));
         feed.paused.store(true, Ordering::Release);
         producer.push([0.5; 2]).unwrap();
         producer.push([0.5; 2]).unwrap();
@@ -165,7 +167,7 @@ mod tests {
     #[test]
     fn pause_preserves_queued_position_and_resume_fades_up() {
         let (mut producer, mut feed) = feed(100);
-        feed.position = Arc::new(PlaybackPosition::new(1000, 500));
+        feed.position = Arc::new(PlaybackPosition::new(1000, 1.0, 500));
         feed.fade = TransportFade::new(400, false); // Two frames.
         for value in [0.5, 0.5, 0.25, 0.75] {
             producer.push([value; 2]).unwrap();
@@ -198,7 +200,7 @@ mod tests {
     #[test]
     fn playback_position_counts_source_frames_from_crop_start_without_counting_silence() {
         let (mut producer, mut feed) = feed(0);
-        feed.position = Arc::new(PlaybackPosition::new(2000, 750));
+        feed.position = Arc::new(PlaybackPosition::new(2000, 1.0, 750));
         producer.push([0.5; 2]).unwrap();
         producer.push([0.5; 2]).unwrap();
         feed.enabled.store(false, Ordering::Release);
@@ -216,6 +218,19 @@ mod tests {
         assert!(feed.finished.load(Ordering::Acquire));
         feed.render(&mut [0; 32]);
         assert_eq!(feed.position.position_ms(), 751);
+    }
+
+    #[test]
+    fn playback_position_scales_played_frames_by_the_speed() {
+        for (tempo, expected) in [(2.0, 1004), (0.5, 1001), (1.5, 1003)] {
+            let (mut producer, mut feed) = feed(0);
+            feed.position = Arc::new(PlaybackPosition::new(1000, tempo, 1000));
+            feed.enabled.store(true, Ordering::Release);
+            producer.push([0.5; 2]).unwrap();
+            producer.push([0.5; 2]).unwrap();
+            feed.render(&mut [0; 16]);
+            assert_eq!(feed.position.position_ms(), expected);
+        }
     }
 
     #[test]
@@ -281,7 +296,7 @@ mod tests {
         (
             producer,
             SampleFeed {
-                position: Arc::new(PlaybackPosition::new(48000, 0)),
+                position: Arc::new(PlaybackPosition::new(48000, 1.0, 0)),
                 consumer,
                 eof: Arc::new(AtomicBool::new(false)),
                 finished: Arc::new(AtomicBool::new(false)),

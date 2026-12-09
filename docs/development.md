@@ -161,7 +161,8 @@ application passthrough discovery and endpoint loss, bounded live capture,
 remote gain, circular capture buffers, and active blink redraws,
 recording encoders for FLAC/WAV/Ogg, recording-folder preferences, writer draining,
 silence preservation, queue faults and independent recording transport,
-overlap persistence, crop boundaries and gain, bounded waveform summaries,
+overlap persistence, crop boundaries and gain, pitch and speed changes with exact
+output length, timing and frequency, speed-scaled playback positions, bounded waveform summaries,
 waveform selection, stale analysis results, color/reset persistence, microphone-path discovery, channel mapping, reused stream
 IDs, stale playback commands, Audio decoding into both outputs, independent gains,
 volume linking, file-assignment state, cancellation, and buffer exhaustion. A
@@ -179,7 +180,7 @@ Regressions cover MP3 crop sample equality without reservoir underflow warnings,
 stale ports and links after node removal/reuse, and benign resource-removal errors
 that must not restart the audio worker. The MP3 seek fixture is generated with
 the command in `tests/fixtures/audio/README.md`.
-Seeking tests cover the strict five-second crop threshold, overlap/preview
+Seeking tests cover the strict five-second playing-time threshold, overlap/preview
 exclusion, crop bounds, backward and forward jumps, generation rejection, pause
 preservation, silent paused starts, independent duration analysis, and pointer
 drag/release/cancellation without opening a window.

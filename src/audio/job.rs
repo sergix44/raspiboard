@@ -11,7 +11,7 @@ use std::{
     time::Duration,
 };
 
-use super::{PlaybackOptions, decode::ClipDecoder};
+use super::{PlaybackOptions, decode::ClipDecoder, stretch::Stretcher};
 
 #[derive(Clone, Copy, Default)]
 struct FrameRange {
@@ -34,6 +34,8 @@ impl FrameRange {
 pub struct Decoded {
     pub rate: u32,
     pub clip_gain: f32,
+    /// Source frames covered by each output frame.
+    pub tempo: f32,
     pub samples: rtrb::Consumer<[f32; 2]>,
     pub eof: Arc<AtomicBool>,
     pub result: mpsc::Receiver<Result<(), String>>,
@@ -110,6 +112,7 @@ impl DecodeJob {
                     Decoded {
                         rate: decoder.rate,
                         clip_gain: options.gain(),
+                        tempo: options.tempo(),
                         samples,
                         eof: eof.clone(),
                         result,
@@ -132,7 +135,7 @@ impl DecodeJob {
                 {
                     return;
                 }
-                let result = produce(&mut decoder, &mut producers, &cancelled, range);
+                let result = produce(&mut decoder, &mut producers, &cancelled, range, options);
                 for sender in results {
                     let _ = sender.send(result.clone());
                 }
@@ -218,15 +221,16 @@ fn produce(
     producers: &mut [rtrb::Producer<[f32; 2]>],
     cancel: &AtomicBool,
     range: FrameRange,
+    options: PlaybackOptions,
 ) -> Result<(), String> {
     let channels = decoder.channels;
-    let fade_frames = (decoder.rate / 200).max(1) as usize;
-    let mut tail = VecDeque::with_capacity(fade_frames + 1);
+    let mut fader = Fader::new(decoder.rate, producers, cancel);
+    let mut stretcher = Stretcher::new(decoder.rate, options);
+    let mut selected = Vec::new();
     let mut count = 0;
     let mut source_frame = decoder.first_frame;
     let mut decode_error = None;
-    'decode: while !cancel.load(Ordering::Acquire) && range.end.is_none_or(|end| source_frame < end)
-    {
+    while !cancel.load(Ordering::Acquire) && range.end.is_none_or(|end| source_frame < end) {
         let samples = match decoder.next_samples() {
             Ok(Some(samples)) => samples,
             Ok(None) => break,
@@ -235,36 +239,35 @@ fn produce(
                 break;
             }
         };
+        selected.clear();
         for sample in samples.chunks_exact(channels) {
             if cancel.load(Ordering::Acquire) {
                 return Ok(());
             }
             if range.end.is_some_and(|end| source_frame >= end) {
-                break 'decode;
+                break;
             }
             source_frame += 1;
-            if source_frame <= range.start {
-                continue;
-            }
-            let gain = (count as f32 / fade_frames as f32).min(1.0);
-            tail.push_back([sample[0] * gain, sample[channels - 1] * gain]);
-            count += 1;
-            if tail.len() > fade_frames {
-                let frame = tail.pop_front().unwrap();
-                if !push_frame(frame, producers, cancel) {
-                    return Ok(());
-                }
+            if source_frame > range.start {
+                selected.push([sample[0], sample[channels - 1]]);
             }
         }
-    }
-    while let Some(mut frame) = tail.pop_front() {
-        let gain = tail.len() as f32 / fade_frames as f32;
-        for sample in &mut frame {
-            *sample *= gain;
-        }
-        if !push_frame(frame, producers, cancel) {
+        count += selected.len();
+        let frames = match stretcher.as_mut() {
+            Some(stretcher) => stretcher.process(&selected),
+            None => &selected,
+        };
+        if !fader.push(frames) {
             return Ok(());
         }
+    }
+    if let Some(stretcher) = stretcher.as_mut()
+        && !fader.push(stretcher.finish())
+    {
+        return Ok(());
+    }
+    if !fader.finish() {
+        return Ok(());
     }
     if let Some(error) = decode_error {
         Err(error)
@@ -274,6 +277,60 @@ fn produce(
         Err("The crop is outside the audio file. Correct or clear the crop range.".into())
     } else {
         Ok(())
+    }
+}
+
+/// Fades the clip in and out over 5 ms while writing frames to every output.
+struct Fader<'a> {
+    producers: &'a mut [rtrb::Producer<[f32; 2]>],
+    cancel: &'a AtomicBool,
+    frames: usize,
+    tail: VecDeque<[f32; 2]>,
+    written: usize,
+}
+
+impl<'a> Fader<'a> {
+    fn new(
+        rate: u32,
+        producers: &'a mut [rtrb::Producer<[f32; 2]>],
+        cancel: &'a AtomicBool,
+    ) -> Self {
+        let frames = (rate / 200).max(1) as usize;
+        Self {
+            producers,
+            cancel,
+            frames,
+            tail: VecDeque::with_capacity(frames + 1),
+            written: 0,
+        }
+    }
+
+    fn push(&mut self, frames: &[[f32; 2]]) -> bool {
+        for &[left, right] in frames {
+            let gain = (self.written as f32 / self.frames as f32).min(1.0);
+            self.tail.push_back([left * gain, right * gain]);
+            self.written += 1;
+            if self.tail.len() > self.frames {
+                let frame = self.tail.pop_front().unwrap();
+                if !push_frame(frame, self.producers, self.cancel) {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    fn finish(&mut self) -> bool {
+        while let Some(mut frame) = self.tail.pop_front() {
+            let gain = self.tail.len() as f32 / self.frames as f32;
+            for sample in &mut frame {
+                *sample *= gain;
+            }
+            if !push_frame(frame, self.producers, self.cancel) {
+                return false;
+            }
+        }
+        true
     }
 }
 

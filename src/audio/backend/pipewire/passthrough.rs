@@ -41,6 +41,7 @@ impl Passthrough {
             Decoded {
                 rate: RATE,
                 clip_gain: 1.0,
+                tempo: 1.0,
                 samples,
                 eof: Arc::new(AtomicBool::new(false)),
                 result,
@@ -128,7 +129,7 @@ mod tests {
         let volumes = OutputVolumes::default();
         let (mut producer, consumer) = rtrb::RingBuffer::new(8);
         let mut feed = SampleFeed {
-            position: Arc::new(PlaybackPosition::new(RATE, 0)),
+            position: Arc::new(PlaybackPosition::new(RATE, 1.0, 0)),
             consumer,
             eof: Arc::new(AtomicBool::new(false)),
             finished: Arc::new(AtomicBool::new(false)),

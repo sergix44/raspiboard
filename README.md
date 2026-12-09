@@ -28,7 +28,8 @@ send them into a call, or do both at once.
 - **Share application audio.** Send a browser, game, or audio player's sound
   into the selected call with the green Cable button.
 - **Record desktop audio and your microphone.** Save as FLAC, WAV, or Ogg Vorbis.
-- **Make each pad yours.** Change names, colors, volume, and playback crops.
+- **Make each pad yours.** Change names, colors, volume, pitch, speed, and
+  playback crops.
   Enable Overlap Mode to layer sounds, or assign global hotkeys.*
 - **Keep your board handy.** Search pads, drag to reorder, choose Deck or Console,
   and keep audio running in the system tray. Your board saves automatically.
@@ -54,12 +55,12 @@ sha256sum --ignore-missing --check SHA256SUMS
 ```
 
 Your downloaded package should report `OK`. The examples below use version
-`0.3.0`; use the filename you downloaded.
+`0.4.0`; use the filename you downloaded.
 
 ### Install the `.deb`
 
 ```sh
-sudo apt install ./raspiboard_0.3.0-1_amd64.deb
+sudo apt install ./raspiboard_0.4.0-1_amd64.deb
 ```
 
 Open **Raspiboard** from your application menu.
@@ -67,8 +68,8 @@ Open **Raspiboard** from your application menu.
 ### Run the AppImage
 
 ```sh
-chmod +x Raspiboard-0.3.0-x86_64.AppImage
-./Raspiboard-0.3.0-x86_64.AppImage
+chmod +x Raspiboard-0.4.0-x86_64.AppImage
+./Raspiboard-0.4.0-x86_64.AppImage
 ```
 
 Both formats share your settings and sound assignments. For AppImage extraction,
@@ -85,7 +86,7 @@ menu integration, or removal, see the [packaging guide](docs/packaging.md).
    hear; **Remote Volume** controls what the receiving app hears. The chain icon
    links them. Use the bottom controls to pause, resume, or stop clips.
 4. **Customize.** Right-click a pad → **Options** for its name, color, volume,
-   waveform crop, overlap setting, or hotkey.
+   pitch, speed, waveform crop, overlap setting, or hotkey.
 
 Hold the **middle mouse button** and drag a pad onto another to reorder it.
 Use **Search…** to find pads by name. Open the settings cog for themes, pad size,
@@ -99,8 +100,8 @@ For sharing application audio, recording, seeking, and troubleshooting, see the
 ## Your files and settings
 
 Play **WAV, FLAC, MP3, AAC/M4A, Ogg Vorbis, Opus**, and more. Mono and stereo
-audio up to 384 kHz is supported. Cropping and volume changes leave your original
-files untouched.
+audio up to 384 kHz is supported. Cropping, volume, pitch, and speed changes leave
+your original files untouched.
 
 Raspiboard remembers audio file paths, so keep clips in a permanent folder.
 If you move one, use **Replace sound** to select its new location.

@@ -3,7 +3,14 @@ pub struct PlaybackOptions {
     pub start_ms: Option<u64>,
     pub end_ms: Option<u64>,
     pub relative_volume: Option<f32>,
+    /// Pitch shift in semitones; the duration is unchanged.
+    pub pitch: Option<f32>,
+    /// Playback speed multiplier; the pitch is unchanged.
+    pub speed: Option<f32>,
 }
+
+pub const PITCH_RANGE: std::ops::RangeInclusive<f32> = -12.0..=12.0;
+pub const SPEED_RANGE: std::ops::RangeInclusive<f32> = 0.5..=2.0;
 
 impl PlaybackOptions {
     pub fn validate(self, duration_ms: Option<u64>) -> Result<(), String> {
@@ -11,6 +18,16 @@ impl PlaybackOptions {
             && (!db.is_finite() || !(-15.0..=15.0).contains(&db))
         {
             return Err("Relative volume must be between -15 and +15 dB.".into());
+        }
+        if let Some(semitones) = self.pitch
+            && (!semitones.is_finite() || !PITCH_RANGE.contains(&semitones))
+        {
+            return Err("Pitch must be between -12 and +12 semitones.".into());
+        }
+        if let Some(speed) = self.speed
+            && (!speed.is_finite() || !SPEED_RANGE.contains(&speed))
+        {
+            return Err("Speed must be between 0.5x and 2x.".into());
         }
         let start = self.start_ms.unwrap_or(0);
         if self.end_ms.is_some_and(|end| start >= end) {
@@ -29,6 +46,10 @@ impl PlaybackOptions {
 
     pub(crate) fn gain(self) -> f32 {
         10.0_f32.powf(self.relative_volume.unwrap_or(0.0) / 20.0)
+    }
+
+    pub(crate) fn tempo(self) -> f32 {
+        self.speed.unwrap_or(1.0)
     }
 }
 
@@ -53,6 +74,34 @@ mod tests {
             },
             PlaybackOptions {
                 relative_volume: Some(-15.5),
+                ..Default::default()
+            },
+            PlaybackOptions {
+                pitch: Some(f32::NAN),
+                ..Default::default()
+            },
+            PlaybackOptions {
+                pitch: Some(12.5),
+                ..Default::default()
+            },
+            PlaybackOptions {
+                pitch: Some(-12.5),
+                ..Default::default()
+            },
+            PlaybackOptions {
+                speed: Some(f32::INFINITY),
+                ..Default::default()
+            },
+            PlaybackOptions {
+                speed: Some(0.45),
+                ..Default::default()
+            },
+            PlaybackOptions {
+                speed: Some(2.05),
+                ..Default::default()
+            },
+            PlaybackOptions {
+                speed: Some(0.0),
                 ..Default::default()
             },
             PlaybackOptions {
@@ -95,6 +144,13 @@ mod tests {
                 start_ms: Some(1),
                 end_ms: Some(100),
                 relative_volume: Some(-15.0),
+                pitch: Some(-12.0),
+                speed: Some(0.5),
+            },
+            PlaybackOptions {
+                pitch: Some(12.0),
+                speed: Some(2.0),
+                ..Default::default()
             },
         ] {
             assert!(options.validate(Some(100)).is_ok());

@@ -7,7 +7,7 @@ use super::{
 use iced::widget::{
     button, checkbox, column, container, row, rule, scrollable, space, stack, text, text_input,
 };
-use iced::{Color, Element, Fill, Size, Task, window};
+use iced::{Color, Element, Fill, FillPortion, Size, Task, window};
 use raspiboard::{audio, storage::Change};
 use std::{
     path::Path,
@@ -24,6 +24,8 @@ pub enum Action {
     ResetColor,
     PrefillFilename,
     Gain(f32),
+    Pitch(f32),
+    Speed(f32),
     Overlap(bool),
     Start(String),
     End(String),
@@ -190,6 +192,8 @@ impl Soundboard {
             start_ms: start,
             end_ms: end,
             relative_volume: record.relative_volume,
+            pitch: record.pitch,
+            speed: record.speed,
         };
         options.validate(self.options.duration()).ok()?;
         Some(audio::Command::Preview {
@@ -271,6 +275,26 @@ impl Soundboard {
                     return Task::none();
                 }
                 self.buttons[index].relative_volume = volume;
+            }
+            Action::Pitch(semitones) => {
+                if !semitones.is_finite() || !audio::PITCH_RANGE.contains(&semitones) {
+                    return Task::none();
+                }
+                let pitch = (semitones != 0.0).then_some(semitones);
+                if self.buttons[index].pitch == pitch {
+                    return Task::none();
+                }
+                self.buttons[index].pitch = pitch;
+            }
+            Action::Speed(multiplier) => {
+                if !multiplier.is_finite() || !audio::SPEED_RANGE.contains(&multiplier) {
+                    return Task::none();
+                }
+                let speed = (multiplier != 1.0).then_some(multiplier);
+                if self.buttons[index].speed == speed {
+                    return Task::none();
+                }
+                self.buttons[index].speed = speed;
             }
             action => {
                 let mut commit = true;
@@ -474,6 +498,8 @@ impl Soundboard {
             .map(|p| p.display().to_string())
             .unwrap_or_else(|| "No sound assigned".into());
         let db = record.relative_volume.unwrap_or(0.0);
+        let semitones = record.pitch.unwrap_or(0.0);
+        let speed = record.speed.unwrap_or(1.0);
         let can_prefill = record
             .full_path
             .as_deref()
@@ -522,7 +548,7 @@ impl Soundboard {
                 space::horizontal(),
                 text(format!("{db:+.1} dB")).size(14)
             ],
-            super::gain_slider::view(db, move |db| event(Action::Gain(db))),
+            super::step_slider::view(-15.0..=15.0, 0.5, db, move |db| event(Action::Gain(db))),
             row![
                 text("−15 dB").size(12),
                 space::horizontal(),
@@ -531,6 +557,46 @@ impl Soundboard {
                 text("+15 dB").size(12)
             ],
             text("Volume modifier relative to the Remote and Local volumes.")
+                .size(12)
+                .style(text::secondary),
+            space().height(8),
+            row![
+                text("Pitch").size(14),
+                space::horizontal(),
+                text(format!("{semitones:+.1} semitones")).size(14)
+            ],
+            super::step_slider::view(audio::PITCH_RANGE, 0.5, semitones, move |semitones| {
+                event(Action::Pitch(semitones))
+            }),
+            row![
+                text("−12").size(12),
+                space::horizontal(),
+                text("0").size(12),
+                space::horizontal(),
+                text("+12").size(12)
+            ],
+            text("Raises or lowers the pitch without changing the length.")
+                .size(12)
+                .style(text::secondary),
+            space().height(8),
+            row![
+                text("Speed").size(14),
+                space::horizontal(),
+                text(format!("{speed:.2}×")).size(14)
+            ],
+            super::step_slider::view(audio::SPEED_RANGE, 0.05, speed, move |speed| {
+                event(Action::Speed(speed))
+            }),
+            // 1× sits at a third of the track: the middle cell spans 1/6 to 1/2.
+            row![
+                text("0.5×").size(12).width(FillPortion(1)),
+                text("1×").size(12).width(FillPortion(2)).center(),
+                text("2×")
+                    .size(12)
+                    .width(FillPortion(3))
+                    .align_x(text::Alignment::Right),
+            ],
+            text("Plays faster or slower without changing the pitch.")
                 .size(12)
                 .style(text::secondary),
             space().height(8),

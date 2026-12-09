@@ -112,7 +112,7 @@ pub(super) fn crop_values(
     PlaybackOptions {
         start_ms: start,
         end_ms: end,
-        relative_volume: None,
+        ..Default::default()
     }
     .validate(duration)?;
     Ok((start, end))

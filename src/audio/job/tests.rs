@@ -12,6 +12,8 @@ fn profile_audio_preparation_and_waveform() {
             start_ms: entry["start_ms"].as_u64(),
             end_ms: entry["end_ms"].as_u64(),
             relative_volume: None,
+            pitch: None,
+            speed: None,
         };
         let cancelled = AtomicBool::new(false);
         let start = std::time::Instant::now();
@@ -81,6 +83,8 @@ fn cropped_playback_uses_container_duration_and_seeks_near_the_start() {
         start_ms: Some(1500),
         end_ms: Some(1600),
         relative_volume: None,
+        pitch: None,
+        speed: None,
     };
     let (mut decoder, range) = prepare(path, options, &AtomicBool::new(false)).unwrap();
     assert!(
@@ -94,6 +98,7 @@ fn cropped_playback_uses_container_duration_and_seeks_near_the_start() {
         &mut [producer],
         &AtomicBool::new(false),
         range,
+        PlaybackOptions::default(),
     )
     .unwrap();
     let frames: Vec<_> = std::iter::from_fn(|| samples.pop().ok()).collect();
@@ -199,6 +204,7 @@ fn delivers_every_stereo_frame_to_both_outputs_in_order() {
         &mut [remote, local],
         &AtomicBool::new(false),
         FrameRange::default(),
+        PlaybackOptions::default(),
     )
     .unwrap();
     for (i, mut expected) in [[0.5, -0.5], [0.25, 0.0], [-0.25, 32767.0 / 32768.0]]
@@ -226,6 +232,7 @@ fn duplicates_mono_for_each_output() {
         &mut [remote, local],
         &AtomicBool::new(false),
         FrameRange::default(),
+        PlaybackOptions::default(),
     )
     .unwrap();
     for expected in [[0.0, 0.0], [-0.0, -0.0]] {
@@ -249,6 +256,7 @@ fn cancellation_releases_a_decoder_blocked_by_the_local_output() {
                 &mut [remote, local],
                 cancel_ref,
                 FrameRange::default(),
+                PlaybackOptions::default(),
             );
             done_tx.send(result).unwrap();
         });
@@ -273,6 +281,7 @@ fn fades_boundaries_without_changing_frame_count() {
         &mut [producer],
         &AtomicBool::new(false),
         FrameRange::default(),
+        PlaybackOptions::default(),
     )
     .unwrap();
     let frames: Vec<_> = std::iter::from_fn(|| samples.pop().ok()).collect();
@@ -322,6 +331,7 @@ fn read_error_fades_buffered_audio_before_reporting_failure() {
         &mut [producer],
         &AtomicBool::new(false),
         FrameRange::default(),
+        PlaybackOptions::default(),
     );
     assert!(result.unwrap_err().contains("injected read failure"));
     let frames: Vec<_> = std::iter::from_fn(|| samples.pop().ok()).collect();
@@ -344,6 +354,8 @@ fn crops_source_frames_across_packets_with_fades_on_the_selected_range() {
                 start_ms,
                 end_ms,
                 relative_volume: None,
+                pitch: None,
+                speed: None,
             },
             48000,
         );
@@ -352,6 +364,7 @@ fn crops_source_frames_across_packets_with_fades_on_the_selected_range() {
             &mut [producer],
             &AtomicBool::new(false),
             range,
+            PlaybackOptions::default(),
         )
         .unwrap();
         let frames: Vec<_> = std::iter::from_fn(|| samples.pop().ok()).collect();
@@ -377,6 +390,8 @@ fn crop_uses_only_frames_whose_timestamps_are_inside_the_interval() {
             start_ms: Some(1),
             end_ms: Some(2),
             relative_volume: None,
+            pitch: None,
+            speed: None,
         },
         44100,
     );
@@ -385,6 +400,7 @@ fn crop_uses_only_frames_whose_timestamps_are_inside_the_interval() {
         &mut [producer],
         &AtomicBool::new(false),
         range,
+        PlaybackOptions::default(),
     )
     .unwrap();
     assert_eq!(std::iter::from_fn(|| samples.pop().ok()).count(), 44);
@@ -434,6 +450,8 @@ fn job_queues_only_the_crop_and_carries_immutable_gain_to_both_outputs() {
         start_ms: Some(10),
         end_ms: Some(30),
         relative_volume: Some(15.0),
+        pitch: None,
+        speed: None,
     };
     let job = DecodeJob::start(path, true, options).unwrap();
     let mut outputs = job
@@ -458,6 +476,80 @@ fn job_queues_only_the_crop_and_carries_immutable_gain_to_both_outputs() {
 }
 
 #[test]
+fn pitched_job_keeps_the_crop_length_and_feeds_both_outputs_the_same_frames() {
+    let source: Vec<i16> = (0..48_000)
+        .map(|n| ((n as f32 * std::f32::consts::TAU * 440.0 / 48_000.0).sin() * 16384.0) as i16)
+        .collect();
+    let (_directory, path) = source_file(&source);
+    let options = PlaybackOptions {
+        start_ms: Some(100),
+        end_ms: Some(400),
+        pitch: Some(12.0),
+        ..Default::default()
+    };
+    let job = DecodeJob::start(path, true, options).unwrap();
+    let mut outputs = job
+        .ready
+        .recv_timeout(Duration::from_secs(2))
+        .unwrap()
+        .unwrap();
+    outputs
+        .local
+        .result
+        .recv_timeout(Duration::from_secs(5))
+        .unwrap()
+        .unwrap();
+    let mut remote = outputs.remote.take().unwrap();
+    let remote_frames: Vec<_> = std::iter::from_fn(|| remote.samples.pop().ok()).collect();
+    let local_frames: Vec<_> = std::iter::from_fn(|| outputs.local.samples.pop().ok()).collect();
+    assert_eq!(local_frames.len(), 14_400);
+    assert_eq!(remote_frames, local_frames);
+    let middle = &local_frames[2_400..12_000];
+    let crossings = middle
+        .windows(2)
+        .filter(|pair| pair[0][0] < 0.0 && pair[1][0] >= 0.0)
+        .count();
+    let frequency = crossings as f32 * 48_000.0 / middle.len() as f32;
+    assert!((frequency - 880.0).abs() < 20.0, "measured {frequency} Hz");
+}
+
+#[test]
+fn faster_job_shortens_the_crop_keeps_its_pitch_and_reports_the_speed() {
+    let source: Vec<i16> = (0..48_000)
+        .map(|n| ((n as f32 * std::f32::consts::TAU * 440.0 / 48_000.0).sin() * 16384.0) as i16)
+        .collect();
+    let (_directory, path) = source_file(&source);
+    let options = PlaybackOptions {
+        start_ms: Some(100),
+        end_ms: Some(700),
+        speed: Some(2.0),
+        ..Default::default()
+    };
+    let job = DecodeJob::start(path, false, options).unwrap();
+    let mut outputs = job
+        .ready
+        .recv_timeout(Duration::from_secs(2))
+        .unwrap()
+        .unwrap();
+    outputs
+        .local
+        .result
+        .recv_timeout(Duration::from_secs(5))
+        .unwrap()
+        .unwrap();
+    assert_eq!(outputs.local.tempo, 2.0);
+    let frames: Vec<_> = std::iter::from_fn(|| outputs.local.samples.pop().ok()).collect();
+    assert_eq!(frames.len(), 14_400);
+    let middle = &frames[2_400..12_000];
+    let crossings = middle
+        .windows(2)
+        .filter(|pair| pair[0][0] < 0.0 && pair[1][0] >= 0.0)
+        .count();
+    let frequency = crossings as f32 * 48_000.0 / middle.len() as f32;
+    assert!((frequency - 440.0).abs() < 10.0, "measured {frequency} Hz");
+}
+
+#[test]
 fn cancellation_releases_a_cropped_decoder_blocked_by_an_output() {
     let mut decoder = decoder(1, &[16384; 1000]);
     let (producer, mut samples) = rtrb::RingBuffer::new(1);
@@ -474,6 +566,7 @@ fn cancellation_releases_a_cropped_decoder_blocked_by_an_output() {
                     start: 100,
                     end: Some(132),
                 },
+                PlaybackOptions::default(),
             );
             done_tx.send(result).unwrap();
         });
@@ -569,6 +662,7 @@ fn crop_at_a_packet_boundary_does_not_read_errors_after_the_selected_interval() 
             start: 0,
             end: Some(available_frames),
         },
+        PlaybackOptions::default(),
     )
     .unwrap();
     assert_eq!(

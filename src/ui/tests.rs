@@ -744,7 +744,7 @@ fn options_crop_drafts_and_drag_preview_only_save_valid_committed_ranges() {
 }
 
 #[test]
-fn options_color_and_gain_do_not_restart_audio_and_reset_to_defaults() {
+fn options_color_gain_pitch_and_speed_do_not_restart_audio_and_reset_to_defaults() {
     let mut board = default_board();
     let _ = board.update(Message::OpenButtonOptions(INITIAL_ID.into()));
     board.audio.playback = PlaybackStatus::Paused;
@@ -753,15 +753,31 @@ fn options_color_and_gain_do_not_restart_audio_and_reset_to_defaults() {
         button_options::Action::ColorPicked(iced::color!(0x22cc88)),
     );
     options_event(&mut board, button_options::Action::Gain(-4.5));
+    options_event(&mut board, button_options::Action::Pitch(3.5));
+    options_event(&mut board, button_options::Action::Speed(1.5));
     assert_eq!(board.buttons[0].color.as_deref(), Some("#22CC88"));
     assert_eq!(board.buttons[0].relative_volume, Some(-4.5));
+    assert_eq!(board.buttons[0].pitch, Some(3.5));
+    assert_eq!(board.buttons[0].speed, Some(1.5));
     assert_eq!(board.audio.playback, PlaybackStatus::Paused);
     options_event(&mut board, button_options::Action::Gain(f32::NAN));
     assert_eq!(board.buttons[0].relative_volume, Some(-4.5));
+    for invalid in [f32::NAN, 12.5, -12.5] {
+        options_event(&mut board, button_options::Action::Pitch(invalid));
+        assert_eq!(board.buttons[0].pitch, Some(3.5));
+    }
+    for invalid in [f32::NAN, 0.45, 2.05, 0.0] {
+        options_event(&mut board, button_options::Action::Speed(invalid));
+        assert_eq!(board.buttons[0].speed, Some(1.5));
+    }
     options_event(&mut board, button_options::Action::ResetColor);
     options_event(&mut board, button_options::Action::Gain(0.0));
+    options_event(&mut board, button_options::Action::Pitch(0.0));
+    options_event(&mut board, button_options::Action::Speed(1.0));
     assert_eq!(board.buttons[0].color, None);
     assert_eq!(board.buttons[0].relative_volume, None);
+    assert_eq!(board.buttons[0].pitch, None);
+    assert_eq!(board.buttons[0].speed, None);
 }
 
 #[test]
@@ -807,7 +823,7 @@ fn options_ignore_stale_analysis_and_cancel_on_close_or_replacement() {
 }
 
 #[test]
-fn options_preview_uses_current_crop_and_gain_and_requires_valid_input() {
+fn options_preview_uses_current_crop_gain_pitch_and_speed_and_requires_valid_input() {
     let mut board = selected_board();
     board.audio.connected = true;
     board.buttons[0].full_path = Some("/clip.wav".into());
@@ -819,6 +835,8 @@ fn options_preview_uses_current_crop_and_gain_and_requires_valid_input() {
     options_event(&mut board, button_options::Action::Start("0.5".into()));
     options_event(&mut board, button_options::Action::End("2".into()));
     options_event(&mut board, button_options::Action::Gain(-3.0));
+    options_event(&mut board, button_options::Action::Pitch(-2.0));
+    options_event(&mut board, button_options::Action::Speed(0.75));
     let command = board.preview_command().unwrap();
     match command {
         Command::Preview {
@@ -831,6 +849,8 @@ fn options_preview_uses_current_crop_and_gain_and_requires_valid_input() {
             assert_eq!(options.start_ms, Some(500));
             assert_eq!(options.end_ms, Some(2000));
             assert_eq!(options.relative_volume, Some(-3.0));
+            assert_eq!(options.pitch, Some(-2.0));
+            assert_eq!(options.speed, Some(0.75));
         }
         _ => panic!("preview must use the local-only command"),
     }
@@ -876,7 +896,7 @@ fn custom_theme_changes_keep_options_drafts_picker_and_audio_state() {
 }
 
 #[test]
-fn playback_commands_include_button_identity_overlap_crop_and_gain() {
+fn playback_commands_include_button_identity_overlap_crop_gain_pitch_and_speed() {
     let mut board = selected_board();
     board.audio.connected = true;
     board.buttons[0].full_path = Some("/clip.wav".into());
@@ -884,6 +904,8 @@ fn playback_commands_include_button_identity_overlap_crop_and_gain() {
     board.buttons[0].start_ms = Some(100);
     board.buttons[0].end_ms = Some(900);
     board.buttons[0].relative_volume = Some(-3.0);
+    board.buttons[0].pitch = Some(4.0);
+    board.buttons[0].speed = Some(1.25);
     match board.play_command(INITIAL_ID).unwrap() {
         Command::Play {
             button_id,
@@ -898,6 +920,8 @@ fn playback_commands_include_button_identity_overlap_crop_and_gain() {
             assert_eq!(options.start_ms, Some(100));
             assert_eq!(options.end_ms, Some(900));
             assert_eq!(options.relative_volume, Some(-3.0));
+            assert_eq!(options.pitch, Some(4.0));
+            assert_eq!(options.speed, Some(1.25));
             assert_eq!(target, board.audio.selected);
         }
         _ => panic!("expected pad playback"),

@@ -16,7 +16,7 @@ Serde serializes global settings as TOML and categories as JSON:
 | `categories/<category-id>.json` | `Category` | UUIDv7 ID matching the filename, category name, sound entries. |
 
 Each `Button` entry stores `id`, `name`, `full_path`, `start_ms`, `end_ms`,
-`color`, `relative_volume`, `overlap`, `hotkey`, and `sorting`. Category and entry
+`color`, `relative_volume`, `pitch`, `speed`, `overlap`, `hotkey`, and `sorting`. Category and entry
 IDs must be canonical UUIDv7 strings. Entry IDs must be unique across categories.
 The installed `uuid` crate generates IDs with `Uuid::now_v7`.
 

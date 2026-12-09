@@ -287,7 +287,7 @@ installed entry and image, as described in the README.
 
 `button_options.rs` reuses the window settings and icon from `windows.rs`. One
 options window targets a button ID and shows a color picker, editable name,
-wrapping path, relative gain slider, crop editor with a waveform, and global
+wrapping path, relative gain, pitch and speed sliders, crop editor with a waveform, and global
 hotkey controls. Name edits queue the existing `Change::Button` save; they do not change the
 active playback. Selecting another pad's Options reuses the window, and stale
 name messages for its previous target are ignored.
@@ -357,8 +357,11 @@ fields without writing to disk; release commits one valid range. Handle drags
 clamp to source duration and preserve at least one millisecond. Clicking moves
 the nearest edge. Full-source boundaries become null values when saved.
 The handles use the theme's amber warning color, 1.5-pixel lines and small caps;
-their original 10-pixel hit distance remains unchanged. `gain_slider.rs` wraps
-the native slider in MouseArea so an ordinary hover wheel changes gain by 0.5 dB.
+their original 10-pixel hit distance remains unchanged. `step_slider.rs` wraps
+the native slider in MouseArea so an ordinary hover wheel moves the gain, pitch or
+speed slider by one step (0.5 dB, 0.5 semitones or 0.05×). Wheel results snap to
+the step grid, so repeated steps land exactly on 1× and save as a null speed.
+The Speed labels place 1× under its slider position, one third along the track.
 The child retains native Ctrl-wheel handling, and captured events cannot also
 scroll the surrounding window or trigger a second step.
 

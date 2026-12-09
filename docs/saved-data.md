@@ -60,6 +60,8 @@ Each category file contains its identity, display name, and sound entries:
       "end_ms": null,
       "color": null,
       "relative_volume": null,
+      "pitch": null,
+      "speed": null,
       "overlap": false,
       "hotkey": null,
       "sorting": 1
@@ -83,8 +85,12 @@ sound's filename stem. The first launch includes one unassigned button; an
 explicitly empty `entries` array stays empty.
 
 `start_ms` and `end_ms` define the playback interval in milliseconds; null means
-the beginning/end of the source. `relative_volume` is a gain in dB (null is 0 dB),
-and `color` is an RGB hex value such as `#22CC88` (null uses the theme). Options
+the beginning/end of the source. `relative_volume` is a gain in dB (null is 0 dB).
+`pitch` shifts the sound by −12 to +12 semitones without changing its duration;
+null or an omitted value plays the original pitch. `speed` multiplies the playback
+speed from 0.5 to 2 without changing the pitch; null or an omitted value plays at
+the original speed. `color` is an RGB hex value such as `#22CC88` (null uses the
+theme). Options
 saves uppercase hex; valid existing lowercase hex is also accepted. `overlap`
 controls whether a new instance is added to current playback; omitted values load
 as false. Options saves the checkbox automatically. `hotkey` is the desktop-confirmed shortcut

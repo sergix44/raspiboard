@@ -49,6 +49,8 @@ pub struct Button {
     pub end_ms: Option<u64>,
     pub color: Option<String>,
     pub relative_volume: Option<f32>,
+    pub pitch: Option<f32>,
+    pub speed: Option<f32>,
     #[serde(default)]
     pub overlap: bool,
     pub hotkey: Option<String>,
@@ -65,6 +67,8 @@ impl Default for Button {
             end_ms: None,
             color: None,
             relative_volume: None,
+            pitch: None,
+            speed: None,
             overlap: false,
             hotkey: None,
             sorting: 1,
@@ -441,6 +445,8 @@ fn validate_button(button: &Button) -> Result<(), String> {
         start_ms: button.start_ms,
         end_ms: button.end_ms,
         relative_volume: button.relative_volume,
+        pitch: button.pitch,
+        speed: button.speed,
     }
     .validate(None)
     .map_err(|error| format!("entry {:?}: {error}", button.id))?;

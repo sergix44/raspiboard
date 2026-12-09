@@ -15,7 +15,6 @@ mod button_options;
 mod crop_input;
 mod fitted_label;
 pub(crate) mod fonts;
-mod gain_slider;
 mod grid_menu;
 mod hotkeys;
 pub(crate) mod icons;
@@ -29,6 +28,7 @@ mod seek_slider;
 mod seeking;
 mod settings;
 mod sound_pad;
+mod step_slider;
 #[cfg(test)]
 mod test_renderer;
 mod title_bar;
@@ -953,5 +953,7 @@ fn playback_options(button: &Button) -> audio::PlaybackOptions {
         start_ms: button.start_ms,
         end_ms: button.end_ms,
         relative_volume: button.relative_volume,
+        pitch: button.pitch,
+        speed: button.speed,
     }
 }

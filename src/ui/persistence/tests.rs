@@ -250,6 +250,8 @@ fn assigning_one_button_does_not_change_its_neighbor_and_cancel_does_not_save() 
         end_ms: Some(450),
         color: Some("#ccffee".into()),
         relative_volume: Some(0.4),
+        pitch: Some(-3.5),
+        speed: Some(1.25),
         overlap: true,
         hotkey: Some("Ctrl+B".into()),
     };

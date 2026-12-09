@@ -70,7 +70,7 @@ impl Player {
         let enabled = Arc::new(AtomicBool::new(false));
         let on_error = error.clone();
         let stop = Arc::new(AtomicBool::new(false));
-        let position = Arc::new(PlaybackPosition::new(decoded.rate, start_ms));
+        let position = Arc::new(PlaybackPosition::new(decoded.rate, decoded.tempo, start_ms));
         let feed = SampleFeed {
             position: position.clone(),
             consumer: decoded.samples,

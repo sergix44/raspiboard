@@ -97,6 +97,14 @@ playback; cancelling keeps the existing assignment.</p>
 <td>Adjusts this sound from −15 to +15 dB, on top of the master volumes.</td>
 </tr>
 <tr>
+<td>Pitch</td>
+<td>Raises or lowers this sound by up to 12 semitones without changing its length.</td>
+</tr>
+<tr>
+<td>Speed</td>
+<td>Plays this sound from 0.5× to 2× its original speed without changing its pitch.</td>
+</tr>
+<tr>
 <td>Crop</td>
 <td>Selects the part of the source to play.</td>
 </tr>
@@ -110,7 +118,7 @@ playback; cancelling keeps the existing assignment.</p>
 </tr>
 </tbody>
 </table></div>
-<p>Name and color edits apply immediately. Volume, crop, and overlap edits apply
+<p>Name and color edits apply immediately. Volume, pitch, speed, crop, and overlap edits apply
 the next time the pad plays. <strong>Delete</strong> removes the pad and its assignment,
 leaving the original audio file on disk. Deleting a playing, loading, or paused
 pad stops playback.</p>
@@ -127,7 +135,8 @@ current sound, including sounds still loading.</p>
 that clip. Triggering it again restarts it. With <strong>Overlap Mode on</strong>, each
 trigger adds another instance without stopping the others. A small dot marks
 pads with overlap enabled. Pause and Stop apply to all current instances.</p>
-<p>When a sound's playable range is longer than five seconds and Overlap Mode is
+<p>When a sound plays for longer than five seconds (its crop length divided by its
+speed) and Overlap Mode is
 off, a slim yellow progress bar slides up from behind the bottom panel and fills
 as the sound plays. It spans the panel's full width, with rounded top corners and
 square bottom corners extending behind the panel's rounded top edge for a flush
@@ -237,7 +246,7 @@ holds the line still; stopping or finishing the preview removes it.</p>
 <h2 id="global-hotkeys">Global hotkeys</h2>
 <p>In <strong>Options → Hotkey</strong>, click <strong>Set</strong> and choose a combination in the desktop's
 shortcut chooser. Click an assigned combination to change it, or <strong>Clear</strong> to
-disable it. Shortcuts use the pad's crop, volume, and overlap setting, and work
+disable it. Shortcuts use the pad's crop, volume, pitch, speed, and overlap setting, and work
 while Raspiboard is minimized or another application has focus.</p>
 <p>Your desktop manages shortcut permissions, conflicts, and key combinations.
 Holding a shortcut does not repeatedly restart the sound; release it before

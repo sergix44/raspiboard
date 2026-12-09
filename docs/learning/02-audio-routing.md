@@ -118,10 +118,10 @@ Starting a clip with no target fixes the selection to None as well, so discoveri
 an application cannot change the destination of an already local-only clip.
 Losing the selected stream leaves None selected rather than choosing a replacement.
 
-## Per-sound gain and crop
+## Per-sound gain, pitch, speed and crop
 
 `Command::Play` snapshots the pad's `PlaybackOptions`. Name/color changes affect
-appearance immediately, while gain and crop wait until the next Play. Decoding
+appearance immediately, while gain, pitch, speed and crop wait until the next Play. Decoding
 counts source frames so Start is inclusive and End exclusive, even across packet
 boundaries. When a container reports its frame count, crop validation uses that
 count and, for codecs other than MP3, an accurate seek with 100 ms of decoder preroll. The first emitted
@@ -143,6 +143,25 @@ Crop start/end are in milliseconds; frame boundaries round up to the first frame
 in the interval. The displayed rounded final millisecond is accepted and clamped
 to EOF. Fades operate on the selected audio, preserving smooth transitions.
 Relative dB gain becomes an amplitude multiplier carried to both output feeds.
+
+Pitch and speed run in the decoder thread, between crop selection and the fades,
+so both outputs and recordings receive the same audio. `stretch.rs` wraps the
+Signalsmith Stretch library, which sets pitch (its transpose factor) and speed (the
+ratio of input to output frames) independently. Each call asks for
+`round(total input / speed)` output frames minus those already produced, so
+rounding never accumulates. The stretcher delays its output by its output latency
+plus its input latency divided by the speed (about 120 ms in total at 1×). The
+stage drops that many leading frames and, after the last decoded packet, feeds
+enough silence to flush the rest. N cropped frames therefore become exactly
+`round(N / speed)` frames, aligned with the crop. Fades apply after the stretch,
+so smearing at the crop edges cannot click. Without pitch or speed the stage is
+skipped and samples pass through untouched.
+
+Positions stay in source time. Each `Decoded` output carries the speed, and
+`PlaybackPosition` multiplies played frames by it, so the waveform playhead and
+seek bar move through the crop faster at 2×. Seeking restarts decoding at a
+source position as before. The seek bar appears when the crop plays for longer
+than five seconds: its length divided by its speed.
 The callback multiplies clip, master and transition gains before clamping final
 samples, so a quiet master does not clip a boosted intermediate sample.
 

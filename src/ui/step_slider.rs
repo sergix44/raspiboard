@@ -2,13 +2,17 @@ use super::volume_slider;
 use iced::advanced::renderer;
 use iced::widget::{mouse_area, slider};
 use iced::{Element, Fill, Theme, mouse};
+use std::ops::RangeInclusive;
 
 pub(super) fn view<'a, Message: Clone + 'a, Renderer: renderer::Renderer + 'a>(
+    range: RangeInclusive<f32>,
+    step: f32,
     value: f32,
     on_change: impl Fn(f32) -> Message + Clone + 'a,
 ) -> Element<'a, Message, Theme, Renderer> {
-    let control = slider(-15.0..=15.0, value.clamp(-15.0, 15.0), on_change.clone())
-        .step(0.5_f32)
+    let (min, max) = (*range.start(), *range.end());
+    let control = slider(range, value.clamp(min, max), on_change.clone())
+        .step(step)
         .height(22)
         .width(Fill)
         .style(volume_slider::style);
@@ -16,12 +20,14 @@ pub(super) fn view<'a, Message: Clone + 'a, Renderer: renderer::Renderer + 'a>(
         .on_scroll(move |delta| {
             let (mouse::ScrollDelta::Lines { y, .. } | mouse::ScrollDelta::Pixels { y, .. }) =
                 delta;
-            let step = if y.is_finite() && y != 0.0 {
-                y.signum() * 0.5
+            let change = if y.is_finite() && y != 0.0 {
+                y.signum() * step
             } else {
                 0.0
             };
-            on_change((value + step).clamp(-15.0, 15.0))
+            // Snap to the step grid so repeated wheel steps cannot drift off it.
+            let next = ((value + change) / step).round() * step;
+            on_change(next.clamp(min, max))
         })
         .into()
 }

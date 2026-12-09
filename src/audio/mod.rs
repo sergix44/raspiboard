@@ -3,6 +3,7 @@ mod buffer;
 pub(crate) mod decode;
 mod job;
 mod playback_options;
+mod stretch;
 pub mod waveform;
 
 use iced::futures::{SinkExt, Stream};
@@ -17,7 +18,7 @@ use std::{
 };
 
 mod target;
-pub use playback_options::PlaybackOptions;
+pub use playback_options::{PITCH_RANGE, PlaybackOptions, SPEED_RANGE};
 pub use target::{Target, TargetId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
